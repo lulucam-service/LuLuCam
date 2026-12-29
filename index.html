@@ -750,10 +750,10 @@ footer button { font: inherit; font-size: .8rem; color: var(--accent); backgroun
         <dl>
           <dt>需求</dt><dd>Windows 10 / 11，64 位元</dd>
           <dt>安裝</dt><dd>免系統管理員權限；另有免安裝 zip</dd>
-          <dt>版本</dt><dd data-ver="win">查詢中…</dd>
-          <dt>檔名</dt><dd><code data-name="win">LuLuCam-Setup.exe</code></dd>
+          <dt>版本</dt><dd data-ver="win">v0.2.4</dd>
+          <dt>檔名</dt><dd><code data-name="win">LuLuCam-0.2.4-Setup.exe</code></dd>
         </dl>
-        <a class="btn primary" data-dl="win" href="https://github.com/lulucam-service/LuLuCam/releases/latest">下載 Windows 版</a>
+        <a class="btn primary" data-dl="win" href="https://github.com/lulucam-service/LuLuCam/releases/download/v0.2.4/LuLuCam-0.2.4-Setup.exe">下載 Windows 版</a>
         <details class="howto">
           <summary>安裝步驟</summary>
           <ol>
@@ -768,10 +768,10 @@ footer button { font: inherit; font-size: .8rem; color: var(--accent); backgroun
         <dl>
           <dt>需求</dt><dd>macOS 12 以上，Apple Silicon</dd>
           <dt>安裝</dt><dd>開啟 dmg，拖到「應用程式」</dd>
-          <dt>版本</dt><dd data-ver="mac">查詢中…</dd>
-          <dt>檔名</dt><dd><code data-name="mac">LuLuCam-macos-arm64.dmg</code></dd>
+          <dt>版本</dt><dd data-ver="mac">v0.2.4</dd>
+          <dt>檔名</dt><dd><code data-name="mac">LuLuCam-0.2.4-macos-arm64.dmg</code></dd>
         </dl>
-        <a class="btn primary" data-dl="mac" href="https://github.com/lulucam-service/LuLuCam/releases/latest">下載 macOS 版</a>
+        <a class="btn primary" data-dl="mac" href="https://github.com/lulucam-service/LuLuCam/releases/download/v0.2.4/LuLuCam-0.2.4-macos-arm64.dmg">下載 macOS 版</a>
         <details class="howto">
           <summary>第一次開啟被 macOS 擋下怎麼辦</summary>
           <p class="note">LuLuCam 不是從 App Store 下載，macOS 會顯示「無法打開，因為 Apple 無法檢查是否含有惡意軟體」或「已損毀」。這是正常的，照下面步驟允許一次即可。</p>
@@ -951,15 +951,23 @@ footer button { font: inherit; font-size: .8rem; color: var(--accent); backgroun
 })();
 
 (function () {
-  // Point the download buttons at the newest release assets; fall back to the Releases page
-  var api = 'https://api.github.com/repos/lulucam-service/LuLuCam/releases/latest';
+  // Point the download buttons at the newest release assets. Use the release
+  // list, not /releases/latest: that endpoint 404s when the newest release is
+  // a prerelease, leaving the buttons on the Releases page. Prefer the newest
+  // stable (non-draft, non-prerelease) release; use a prerelease only if no
+  // stable one exists. If the API fails, the static direct-download hrefs
+  // above stay in place, so one click still downloads.
+  var api = 'https://api.github.com/repos/lulucam-service/LuLuCam/releases?per_page=10';
   var vers = { win: document.querySelector('[data-ver="win"]'), mac: document.querySelector('[data-ver="mac"]') };
-  function fail() { vers.win.textContent = '見 Releases'; vers.mac.textContent = '見 Releases'; }
-  if (!window.fetch) { fail(); return; }
+  if (!window.fetch) { return; }
   fetch(api, { headers: { Accept: 'application/vnd.github+json' } }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
     return r.json();
-  }).then(function (rel) {
+  }).then(function (releases) {
+    var published = (releases || []).filter(function (r) { return !r.draft; });
+    var stable = published.filter(function (r) { return !r.prerelease; });
+    var rel = (stable[0] || published[0] || null);
+    if (!rel) throw new Error('no release');
     var assets = rel.assets || [];
     var pick = { win: null, mac: null };
     assets.forEach(function (a) {
@@ -981,7 +989,7 @@ footer button { font: inherit; font-size: .8rem; color: var(--accent); backgroun
         vers[k].textContent = tag ? tag + '（尚未提供此平台）' : '見 Releases';
       }
     });
-  }).catch(fail);
+  }).catch(function () { /* keep the static direct-download hrefs */ });
 })();
 
 (function () {
